@@ -66,4 +66,4 @@ A Dog's Tale is a dog matching website where users can create an account, browse
 
 ## Notes
 
-User accounts and dog profiles are stored in MySQL. Likes, passes, matches, and messages currently use temporary in-memory data on the backend, so they reset when the server restarts.
+User accounts and dog profiles are stored in MySQL along with messages, likes, and passes.
