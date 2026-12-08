@@ -1,37 +1,6 @@
-const API_URL = "http://localhost:3000/api";
+const API_URL = "/api";
 
-const dogs = [
-  {
-    id: 1,
-    name: "Bella",
-    breed: "Golden Retriever",
-    age: 3,
-    location: "Spokane",
-  },
-  {
-    id: 2,
-    name: "Max",
-    breed: "Husky",
-    age: 2,
-    location: "Seattle",
-  },
-  {
-    id: 3,
-    name: "Luna",
-    breed: "Labrador",
-    age: 4,
-    location: "Boise",
-  },
-  {
-    id: 4,
-    name: "Charlie",
-    breed: "German Shepherd",
-    age: 5,
-    location: "Portland",
-  },
-];
-
-console.log("browse.js loaded");
+let dogs = [];
 
 const dogsContainer = document.getElementById("dogsContainer");
 const breedFilter = document.getElementById("breedFilter");
@@ -40,44 +9,144 @@ function getToken() {
   return localStorage.getItem("token");
 }
 
+// Check authentication
+async function checkAuthentication() {
+  const token = getToken();
+
+  if (!token) {
+    window.location.href = "login.html";
+    return false;
+  }
+
+  try {
+    const response = await fetch(`${API_URL}/protected`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      localStorage.removeItem("token");
+      window.location.href = "login.html";
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error("Authentication error:", error);
+    alert("Unable to connect to the server.");
+    return false;
+  }
+}
+
+// Retrieve dogs from MySQL
+async function loadDogs() {
+  try {
+    const selectedBreed = breedFilter.value;
+
+    let url = `${API_URL}/dogs`;
+
+    if (selectedBreed !== "all") {
+      url += `?breed=${encodeURIComponent(selectedBreed)}`;
+    }
+
+    const response = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${getToken()}`,
+      },
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      alert(result.message || "Could not retrieve dogs.");
+      return;
+    }
+
+    dogs = result.dogs;
+    displayDogs(dogs);
+  } catch (error) {
+    console.error("Error loading dogs:", error);
+    dogsContainer.textContent = "Unable to load dog profiles.";
+  }
+}
+
+// Display database results
 function displayDogs(dogsToDisplay) {
   dogsContainer.innerHTML = "";
 
-  dogsToDisplay.forEach((dog) => {
-    dogsContainer.innerHTML += `
-      <div class="card dog-card">
-        <h2>🐶 ${dog.name}</h2>
-        <p><strong>Breed:</strong> ${dog.breed}</p>
-        <p><strong>Age:</strong> ${dog.age}</p>
-        <p><strong>Location:</strong> ${dog.location}</p>
-
-        <button onclick="likeDog(${dog.id})">❤️ Like</button>
-        <button onclick="passDog(${dog.id})">❌ Pass</button>
-      </div>
-    `;
-  });
-}
-
-displayDogs(dogs);
-
-breedFilter.addEventListener("change", function () {
-  const selectedBreed = breedFilter.value;
-
-  if (selectedBreed === "all") {
-    displayDogs(dogs);
+  if (dogsToDisplay.length === 0) {
+    dogsContainer.textContent = "No dogs found. Check back later!";
     return;
   }
 
-  const filteredDogs = dogs.filter((dog) => dog.breed === selectedBreed);
+  dogsToDisplay.forEach((dog) => {
+    const card = document.createElement("div");
+    card.className = "card dog-card";
 
-  displayDogs(filteredDogs);
-});
+    const heading = document.createElement("h2");
+    heading.textContent = `🐶 ${dog.name}`;
+    card.appendChild(heading);
 
+    if (dog.photo_url) {
+      const image = document.createElement("img");
+      image.src = dog.photo_url;
+      image.alt = dog.name;
+      image.className = "dog-photo";
+      card.appendChild(image);
+    }
+
+    const details = [
+      `Breed: ${dog.breed || "Not specified"}`,
+      `Age: ${dog.age ?? "Not specified"}`,
+      `Gender: ${dog.gender}`,
+      `Location: ${dog.location || "Not specified"}`,
+    ];
+
+    details.forEach((detail) => {
+      const paragraph = document.createElement("p");
+      paragraph.textContent = detail;
+      card.appendChild(paragraph);
+    });
+
+    if (dog.bio) {
+      const bio = document.createElement("p");
+      bio.textContent = dog.bio;
+      card.appendChild(bio);
+    }
+
+    const likeButton = document.createElement("button");
+    likeButton.textContent = "❤️ Like";
+    likeButton.addEventListener("click", () => likeDog(dog.dog_id));
+
+    const passButton = document.createElement("button");
+    passButton.textContent = "❌ Pass";
+    passButton.addEventListener("click", () => passDog(dog.dog_id));
+
+    card.appendChild(likeButton);
+    card.appendChild(passButton);
+
+    dogsContainer.appendChild(card);
+  });
+}
+
+// Initialize browse page
+async function initializeBrowsePage() {
+  const authenticated = await checkAuthentication();
+
+  if (!authenticated) return;
+
+  await loadDogs();
+}
+
+initializeBrowsePage();
+
+// Filter dogs by breed
+breedFilter.addEventListener("change", loadDogs);
+
+// Like a dog
 async function likeDog(id) {
-  const dog = dogs.find((dog) => dog.id === id);
-
   try {
-    console.log("Token:", getToken());
     const response = await fetch(`${API_URL}/interactions/${id}/like`, {
       method: "POST",
       headers: {
@@ -93,18 +162,18 @@ async function likeDog(id) {
     }
 
     alert(result.message);
-    removeDog(dog.name);
+    removeDog(id);
   } catch (error) {
     console.error("Error liking dog:", error);
     alert("Could not connect to the server.");
   }
 }
 
+// Pass on a dog
 async function passDog(id) {
-  const dog = dogs.find((dog) => dog.id === id);
+  const dog = dogs.find((dog) => dog.dog_id === id);
 
   try {
-    console.log("Token:", getToken());
     const response = await fetch(`${API_URL}/interactions/${id}/pass`, {
       method: "POST",
       headers: {
@@ -119,19 +188,16 @@ async function passDog(id) {
       return;
     }
 
-    alert("You passed on " + dog.name + ".");
-    removeDog(dog.name);
+    alert(`You passed on ${dog?.name || "this dog"}.`);
+    removeDog(id);
   } catch (error) {
     console.error("Error passing dog:", error);
     alert("Could not connect to the server.");
   }
 }
 
-function removeDog(name) {
-  const dogIndex = dogs.findIndex((dog) => dog.name === name);
-
-  if (dogIndex !== -1) {
-    dogs.splice(dogIndex, 1);
-    displayDogs(dogs);
-  }
+// Remove dog from current display
+function removeDog(id) {
+  dogs = dogs.filter((dog) => dog.dog_id !== id);
+  displayDogs(dogs);
 }

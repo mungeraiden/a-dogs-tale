@@ -28,7 +28,7 @@ async function displayMatches() {
           <h2>🐶 ${match.name}</h2>
           <p><strong>Breed:</strong> ${match.breed}</p>
           <p><strong>Messages:</strong> ${match.messages.length}</p>
-          <a href="chat.html">Open Conversation</a>
+          <a href="chat.html?matchId=${match.id}">Open Conversation</a>
         </div>
       `;
     });

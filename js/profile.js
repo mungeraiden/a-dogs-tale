@@ -1,78 +1,143 @@
+const API_URL = "/api";
+
 const dogForm = document.getElementById("dogForm");
 const profileOutput = document.getElementById("profileOutput");
+const submitButton = dogForm.querySelector('button[type="submit"]');
 
 let editingProfile = false;
+let currentDog = null;
 
-dogForm.addEventListener("submit", function (event) {
+const token = localStorage.getItem("token");
+
+// Redirect if the user isn't logged in
+if (!token) {
+  window.location.href = "login.html";
+}
+
+// Load the user's existing profile
+async function loadProfile() {
+  try {
+    const response = await fetch(`${API_URL}/dogs/my-profile`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message);
+    }
+
+    currentDog = result.dog;
+
+    if (currentDog) {
+      displayProfile(currentDog);
+    } else {
+      profileOutput.textContent = "You haven't created a dog profile yet.";
+    }
+  } catch (error) {
+    console.error("Profile loading error:", error);
+    profileOutput.textContent = "Could not load your profile.";
+  }
+}
+
+// Display the saved profile
+function displayProfile(dog) {
+  profileOutput.innerHTML = "";
+
+  const card = document.createElement("div");
+  card.className = "card dog-card";
+
+  const heading = document.createElement("h2");
+  heading.textContent = `🐶 ${dog.name}'s Profile`;
+  card.appendChild(heading);
+
+  const details = [
+    `Breed: ${dog.breed || "Not specified"}`,
+    `Age: ${dog.age ?? "Not specified"}`,
+    `Gender: ${dog.gender}`,
+    `Location: ${dog.location || "Not specified"}`,
+    `Bio: ${dog.bio || "No bio provided"}`,
+  ];
+
+  details.forEach((detail) => {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = detail;
+    card.appendChild(paragraph);
+  });
+
+  const editButton = document.createElement("button");
+  editButton.type = "button";
+  editButton.textContent = "Edit Profile";
+
+  editButton.addEventListener("click", editProfile);
+
+  card.appendChild(editButton);
+  profileOutput.appendChild(card);
+}
+
+// Fill the form with existing profile information
+function editProfile() {
+  document.getElementById("name").value = currentDog.name;
+  document.getElementById("breed").value = currentDog.breed || "";
+  document.getElementById("age").value = currentDog.age ?? "";
+  document.getElementById("gender").value = currentDog.gender;
+  document.getElementById("location").value = currentDog.location || "";
+  document.getElementById("bio").value = currentDog.bio || "";
+
+  editingProfile = true;
+  submitButton.textContent = "Save Changes";
+
+  dogForm.scrollIntoView({ behavior: "smooth" });
+}
+
+// Submit a new profile or update the existing one
+dogForm.addEventListener("submit", async function (event) {
   event.preventDefault();
 
-  const name = document.getElementById("name").value;
-  const breed = document.getElementById("breed").value;
-  const age = document.getElementById("age").value;
-  const location = document.getElementById("location").value;
-  const bio = document.getElementById("bio").value;
+  const dog = {
+    name: document.getElementById("name").value.trim(),
+    breed: document.getElementById("breed").value.trim(),
+    age: document.getElementById("age").value || null,
+    gender: document.getElementById("gender").value,
+    location: document.getElementById("location").value.trim(),
+    bio: document.getElementById("bio").value.trim(),
+  };
 
-  profileOutput.innerHTML = `
-        <div class="card dog-card">
-            <h2>🐶 ${name}'s Profile</h2>
+  const url = editingProfile ? `${API_URL}/dogs/my-profile` : `${API_URL}/dogs`;
 
-            <p><strong>Breed:</strong> ${breed}</p>
-            <p><strong>Age:</strong> ${age}</p>
-            <p><strong>Location:</strong> ${location}</p>
-            <p><strong>Bio:</strong> ${bio}</p>
+  const method = editingProfile ? "PUT" : "POST";
 
-            <button type="button" id="editProfile">Edit Profile</button>
-        </div>
-    `;
+  try {
+    const response = await fetch(url, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(dog),
+    });
 
-  dogForm.reset();
+    const result = await response.json();
 
-  if (editingProfile) {
+    if (!response.ok) {
+      alert(result.message || "Something went wrong.");
+      return;
+    }
+
+    alert(result.message);
+
     editingProfile = false;
-    dogForm.querySelector('button[type="submit"]').textContent =
-      "Create Profile";
+    submitButton.textContent = "Create Profile";
+
+    dogForm.reset();
+    await loadProfile();
+  } catch (error) {
+    console.error("Profile submission error:", error);
+    alert("Unable to connect to the server.");
   }
 });
 
-profileOutput.addEventListener("click", function (event) {
-  if (event.target.id === "editProfile") {
-    const profile = event.target.parentElement;
-
-    const name = profile
-      .querySelector("h2")
-      .textContent.replace("🐶 ", "")
-      .replace("'s Profile", "");
-
-    const breed = profile
-      .querySelectorAll("p")[0]
-      .textContent.replace("Breed:", "")
-      .trim();
-
-    const age = profile
-      .querySelectorAll("p")[1]
-      .textContent.replace("Age:", "")
-      .trim();
-
-    const location = profile
-      .querySelectorAll("p")[2]
-      .textContent.replace("Location:", "")
-      .trim();
-
-    const bio = profile
-      .querySelectorAll("p")[3]
-      .textContent.replace("Bio:", "")
-      .trim();
-
-    document.getElementById("name").value = name;
-    document.getElementById("breed").value = breed;
-    document.getElementById("age").value = age;
-    document.getElementById("location").value = location;
-    document.getElementById("bio").value = bio;
-
-    dogForm.querySelector('button[type="submit"]').textContent = "Save Changes";
-
-    editingProfile = true;
-
-    dogForm.scrollIntoView({ behavior: "smooth" });
-  }
-});
+// Load profile when the page opens
+loadProfile();
