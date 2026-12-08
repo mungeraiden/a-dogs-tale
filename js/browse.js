@@ -4,6 +4,8 @@ let dogs = [];
 
 const dogsContainer = document.getElementById("dogsContainer");
 const breedFilter = document.getElementById("breedFilter");
+const activityFilter = document.getElementById("activityFilter");
+const sortFilter = document.getElementById("sortFilter");
 
 function getToken() {
   return localStorage.getItem("token");
@@ -40,15 +42,20 @@ async function checkAuthentication() {
 }
 
 // Retrieve dogs from MySQL
+
 async function loadDogs() {
   try {
-    const selectedBreed = breedFilter.value;
+    const params = new URLSearchParams();
 
-    let url = `${API_URL}/dogs`;
-
-    if (selectedBreed !== "all") {
-      url += `?breed=${encodeURIComponent(selectedBreed)}`;
+    if (breedFilter.value !== "all") {
+      params.append("breed", breedFilter.value);
     }
+
+    if (activityFilter.value !== "all") {
+      params.append("activity", activityFilter.value);
+    }
+
+    const url = `${API_URL}/dogs?${params.toString()}`;
 
     const response = await fetch(url, {
       headers: {
@@ -71,6 +78,26 @@ async function loadDogs() {
   }
 }
 
+function sortDogs(dogsToSort) {
+  const sorted = [...dogsToSort];
+
+  switch (sortFilter.value) {
+    case "breed":
+      sorted.sort((a, b) => (a.breed || "").localeCompare(b.breed || ""));
+      break;
+
+    case "age":
+      sorted.sort((a, b) => (a.age ?? Infinity) - (b.age ?? Infinity));
+      break;
+
+    case "location":
+      sorted.sort((a, b) => (a.location || "").localeCompare(b.location || ""));
+      break;
+  }
+
+  return sorted;
+}
+
 // Display database results
 function displayDogs(dogsToDisplay) {
   dogsContainer.innerHTML = "";
@@ -80,7 +107,7 @@ function displayDogs(dogsToDisplay) {
     return;
   }
 
-  dogsToDisplay.forEach((dog) => {
+  sortDogs(dogsToDisplay).forEach((dog) => {
     const card = document.createElement("div");
     card.className = "card dog-card";
 
@@ -143,6 +170,8 @@ initializeBrowsePage();
 
 // Filter dogs by breed
 breedFilter.addEventListener("change", loadDogs);
+activityFilter.addEventListener("change", loadDogs);
+sortFilter.addEventListener("change", () => displayDogs(dogs));
 
 // Like a dog
 async function likeDog(id) {

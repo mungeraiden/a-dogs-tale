@@ -57,7 +57,7 @@ router.post("/", authenticateToken, async (req, res) => {
 // Get all dog profiles with optional filters
 router.get("/", authenticateToken, async (req, res) => {
   try {
-    const { breed, age, location } = req.query;
+    const { breed, age, location, activity } = req.query;
 
     let query = `
         SELECT d.dog_id, d.user_id, d.name, d.breed, d.age,
@@ -83,6 +83,18 @@ router.get("/", authenticateToken, async (req, res) => {
     if (location) {
       query += " AND location LIKE ?";
       params.push(`%${location}%`);
+    }
+
+    if (activity) {
+      query += `
+        AND EXISTS (
+        SELECT 1
+        FROM dog_preferences dp
+        WHERE dp.dog_id = d.dog_id
+        AND dp.activity = ?
+        )
+    `;
+      params.push(activity);
     }
 
     if (age !== undefined) {

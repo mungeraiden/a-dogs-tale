@@ -7,12 +7,7 @@
     <link rel="stylesheet" href="css/styles.css" />
   </head>
   <body>
-    <nav>
-      <a href="browse.html">🌐 Browse Dogs</a>
-      <a href="matches.html">❤️ My Matches</a>
-      <a href="chat.html">💬 Chat</a>
-      <a href="index.html">🔎 Add Dog</a>
-    </nav>
+    <nav id="siteNav"></nav>
     <header>
       <h1>Browse Dogs</h1>
       <p>Find your dog's next best friend.</p>
@@ -20,8 +15,9 @@
 
     <main>
       <div class="filter-card card">
-        <h2>Filter Dogs</h2>
+        <h2>Browse Preferences</h2>
 
+        <label for="breedFilter">Filter by Breed</label>
         <select id="breedFilter">
           <option value="all">All Breeds</option>
           <option value="Golden Retriever">Golden Retriever</option>
@@ -29,11 +25,28 @@
           <option value="Labrador">Labrador</option>
           <option value="German Shepherd">German Shepherd</option>
         </select>
-      </div>
 
+        <label for="activityFilter">Filter by Activity</label>
+        <select id="activityFilter">
+          <option value="all">All Activities</option>
+          <option value="Playdates">Playdates</option>
+          <option value="Walking">Walking</option>
+          <option value="Breeding">Breeding</option>
+          <option value="Dog Sitting">Dog Sitting</option>
+        </select>
+
+        <label for="sortFilter">Sort By</label>
+        <select id="sortFilter">
+          <option value="default">Recently Added</option>
+          <option value="breed">Breed (A–Z)</option>
+          <option value="age">Age (Youngest First)</option>
+          <option value="location">Location (A–Z)</option>
+        </select>
+      </div>
       <div class="dogs-container" id="dogsContainer"></div>
     </main>
 
+    <script src="js/nav.js"></script>
     <script src="js/browse.js"></script>
   </body>
 </html>
