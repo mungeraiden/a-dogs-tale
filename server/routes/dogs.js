@@ -202,4 +202,92 @@ router.put("/my-profile", authenticateToken, async (req, res) => {
   }
 });
 
+// Delete the logged-in user's dog profile
+router.delete("/my-profile", authenticateToken, async (req, res) => {
+  let connection;
+
+  try {
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    // Find the user's dog
+    const [dogs] = await connection.execute(
+      "SELECT dog_id FROM dogs WHERE user_id = ? LIMIT 1",
+      [req.userId],
+    );
+
+    if (dogs.length === 0) {
+      await connection.rollback();
+      return res.status(404).json({
+        message: "Dog profile not found.",
+      });
+    }
+
+    const dogId = dogs[0].dog_id;
+
+    // Find matches involving this dog
+    const [matches] = await connection.execute(
+      "SELECT match_id FROM matches WHERE dog1_id = ? OR dog2_id = ?",
+      [dogId, dogId],
+    );
+
+    const matchIds = matches.map((match) => match.match_id);
+
+    // Delete messages belonging to those matches
+    if (matchIds.length > 0) {
+      const placeholders = matchIds.map(() => "?").join(",");
+
+      await connection.execute(
+        `DELETE FROM messages WHERE match_id IN (${placeholders})`,
+        matchIds,
+      );
+
+      await connection.execute(
+        `DELETE FROM matches WHERE match_id IN (${placeholders})`,
+        matchIds,
+      );
+    }
+
+    // Delete likes, passes, and preferences
+    await connection.execute(
+      "DELETE FROM likes WHERE liking_dog_id = ? OR liked_dog_id = ?",
+      [dogId, dogId],
+    );
+
+    await connection.execute(
+      "DELETE FROM passes WHERE passing_dog_id = ? OR passed_dog_id = ?",
+      [dogId, dogId],
+    );
+
+    await connection.execute("DELETE FROM dog_preferences WHERE dog_id = ?", [
+      dogId,
+    ]);
+
+    // Finally, delete the dog profile
+    await connection.execute(
+      "DELETE FROM dogs WHERE dog_id = ? AND user_id = ?",
+      [dogId, req.userId],
+    );
+
+    await connection.commit();
+
+    res.json({
+      message: "Dog profile deleted successfully!",
+    });
+  } catch (error) {
+    if (connection) {
+      await connection.rollback();
+    }
+
+    console.error("Profile deletion error:", error);
+    res.status(500).json({
+      message: "Could not delete your profile.",
+    });
+  } finally {
+    if (connection) {
+      connection.release();
+    }
+  }
+});
+
 module.exports = router;

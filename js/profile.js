@@ -74,6 +74,15 @@ function displayProfile(dog) {
   editButton.addEventListener("click", editProfile);
 
   card.appendChild(editButton);
+
+  // Delete profile button
+  const deleteButton = document.createElement("button");
+  deleteButton.type = "button";
+  deleteButton.textContent = "Delete Profile";
+
+  deleteButton.addEventListener("click", deleteProfile);
+
+  card.appendChild(deleteButton);
   profileOutput.appendChild(card);
 }
 
@@ -90,6 +99,44 @@ function editProfile() {
   submitButton.textContent = "Save Changes";
 
   dogForm.scrollIntoView({ behavior: "smooth" });
+}
+
+async function deleteProfile() {
+  const confirmed = confirm(
+    "Are you sure you want to delete your dog profile? This cannot be undone.",
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  try {
+    const response = await fetch(`${API_URL}/dogs/my-profile`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      alert(result.message || "Could not delete your profile.");
+      return;
+    }
+
+    alert(result.message);
+
+    currentDog = null;
+    editingProfile = false;
+    dogForm.reset();
+    submitButton.textContent = "Create Profile";
+
+    await loadProfile();
+  } catch (error) {
+    console.error("Profile deletion error:", error);
+    alert("Unable to connect to the server.");
+  }
 }
 
 // Submit a new profile or update the existing one
