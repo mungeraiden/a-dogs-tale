@@ -59,6 +59,7 @@ function displayProfile(dog) {
     `Gender: ${dog.gender}`,
     `Location: ${dog.location || "Not specified"}`,
     `Bio: ${dog.bio || "No bio provided"}`,
+    `Activities: ${(dog.activities || []).join(", ") || "None selected"}`,
   ];
 
   details.forEach((detail) => {
@@ -94,6 +95,13 @@ function editProfile() {
   document.getElementById("gender").value = currentDog.gender;
   document.getElementById("location").value = currentDog.location || "";
   document.getElementById("bio").value = currentDog.bio || "";
+
+  // Restore previously selected activities
+  const selectedActivities = currentDog.activities || [];
+
+  dogForm.querySelectorAll('input[name="activities"]').forEach((checkbox) => {
+    checkbox.checked = selectedActivities.includes(checkbox.value);
+  });
 
   editingProfile = true;
   submitButton.textContent = "Save Changes";
@@ -150,7 +158,12 @@ dogForm.addEventListener("submit", async function (event) {
     gender: document.getElementById("gender").value,
     location: document.getElementById("location").value.trim(),
     bio: document.getElementById("bio").value.trim(),
+    activities: Array.from(
+      dogForm.querySelectorAll('input[name="activities"]:checked'),
+    ).map((checkbox) => checkbox.value),
   };
+
+  console.log("Submitting dog profile:", dog);
 
   const url = editingProfile ? `${API_URL}/dogs/my-profile` : `${API_URL}/dogs`;
 

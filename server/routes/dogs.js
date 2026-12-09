@@ -5,9 +5,29 @@ const authenticateToken = require("../middleware/auth");
 const router = express.Router();
 
 // Create a new dog profile
+
+// Create a new dog profile
 router.post("/", authenticateToken, async (req, res) => {
+  let connection;
+
   try {
-    const { name, breed, age, gender, location, bio, photo_url } = req.body;
+    const {
+      name,
+      breed,
+      age,
+      gender,
+      location,
+      bio,
+      photo_url,
+      activities = [],
+    } = req.body;
+
+    const allowedActivities = [
+      "Playdates",
+      "Walking",
+      "Breeding",
+      "Dog Sitting",
+    ];
 
     if (!name || !gender) {
       return res.status(400).json({
@@ -15,10 +35,22 @@ router.post("/", authenticateToken, async (req, res) => {
       });
     }
 
-    const [result] = await db.execute(
+    if (
+      !Array.isArray(activities) ||
+      !activities.every((activity) => allowedActivities.includes(activity))
+    ) {
+      return res.status(400).json({
+        message: "Invalid activity preferences.",
+      });
+    }
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    const [result] = await connection.execute(
       `INSERT INTO dogs
-            (user_id, name, breed, age, gender, location, bio, photo_url)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        (user_id, name, breed, age, gender, location, bio, photo_url)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         req.userId,
         name,
@@ -31,10 +63,22 @@ router.post("/", authenticateToken, async (req, res) => {
       ],
     );
 
+    const dogId = result.insertId;
+
+    for (const activity of activities) {
+      await connection.execute(
+        `INSERT INTO dog_preferences (dog_id, activity)
+         VALUES (?, ?)`,
+        [dogId, activity],
+      );
+    }
+
+    await connection.commit();
+
     res.status(201).json({
       message: "Dog profile created successfully!",
       dog: {
-        dog_id: result.insertId,
+        dog_id: dogId,
         user_id: req.userId,
         name,
         breed,
@@ -43,14 +87,23 @@ router.post("/", authenticateToken, async (req, res) => {
         location,
         bio,
         photo_url,
+        activities,
       },
     });
   } catch (error) {
+    if (connection) {
+      await connection.rollback();
+    }
+
     console.error("Dog creation error:", error);
 
     res.status(500).json({
       message: "Something went wrong while creating the dog profile.",
     });
+  } finally {
+    if (connection) {
+      connection.release();
+    }
   }
 });
 
@@ -134,10 +187,25 @@ router.get("/my-profile", authenticateToken, async (req, res) => {
       req.userId,
     ]);
 
-    res.json({ dog: dogs[0] || null });
+    if (dogs.length === 0) {
+      return res.json({ dog: null });
+    }
+
+    const dog = dogs[0];
+
+    const [preferences] = await db.execute(
+      "SELECT activity FROM dog_preferences WHERE dog_id = ?",
+      [dog.dog_id],
+    );
+
+    dog.activities = preferences.map((preference) => preference.activity);
+
+    res.json({ dog });
   } catch (error) {
     console.error("Profile retrieval error:", error);
-    res.status(500).json({ message: "Could not retrieve your profile." });
+    res.status(500).json({
+      message: "Could not retrieve your profile.",
+    });
   }
 });
 
@@ -172,9 +240,29 @@ router.get("/:id", authenticateToken, async (req, res) => {
 });
 
 // Update the logged-in user's dog profile
+
+// Update the logged-in user's dog profile
 router.put("/my-profile", authenticateToken, async (req, res) => {
+  let connection;
+
   try {
-    const { name, breed, age, gender, location, bio, photo_url } = req.body;
+    const {
+      name,
+      breed,
+      age,
+      gender,
+      location,
+      bio,
+      photo_url,
+      activities = [],
+    } = req.body;
+
+    const allowedActivities = [
+      "Playdates",
+      "Walking",
+      "Breeding",
+      "Dog Sitting",
+    ];
 
     if (!name || !gender) {
       return res.status(400).json({
@@ -182,11 +270,38 @@ router.put("/my-profile", authenticateToken, async (req, res) => {
       });
     }
 
-    const [result] = await db.execute(
+    if (
+      !Array.isArray(activities) ||
+      !activities.every((activity) => allowedActivities.includes(activity))
+    ) {
+      return res.status(400).json({
+        message: "Invalid activity preferences.",
+      });
+    }
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    const [dogs] = await connection.execute(
+      "SELECT dog_id FROM dogs WHERE user_id = ? LIMIT 1",
+      [req.userId],
+    );
+
+    if (dogs.length === 0) {
+      await connection.rollback();
+
+      return res.status(404).json({
+        message: "Dog profile not found.",
+      });
+    }
+
+    const dogId = dogs[0].dog_id;
+
+    await connection.execute(
       `UPDATE dogs
-             SET name = ?, breed = ?, age = ?, gender = ?,
-                 location = ?, bio = ?, photo_url = ?
-             WHERE user_id = ?`,
+       SET name = ?, breed = ?, age = ?, gender = ?,
+           location = ?, bio = ?, photo_url = ?
+       WHERE dog_id = ?`,
       [
         name,
         breed || null,
@@ -195,22 +310,44 @@ router.put("/my-profile", authenticateToken, async (req, res) => {
         location || null,
         bio || null,
         photo_url || null,
-        req.userId,
+        dogId,
       ],
     );
 
-    if (result.affectedRows === 0) {
-      return res.status(404).json({
-        message: "Dog profile not found.",
-      });
+    // Remove the dog's previous activity preferences
+    await connection.execute("DELETE FROM dog_preferences WHERE dog_id = ?", [
+      dogId,
+    ]);
+
+    // Save the newly selected activities
+    for (const activity of activities) {
+      await connection.execute(
+        `INSERT INTO dog_preferences (dog_id, activity)
+         VALUES (?, ?)`,
+        [dogId, activity],
+      );
     }
 
-    res.json({ message: "Dog profile updated successfully!" });
+    await connection.commit();
+
+    res.json({
+      message: "Dog profile updated successfully!",
+    });
   } catch (error) {
+    if (connection) {
+      await connection.rollback();
+    }
+
     console.error("Profile update error:", error);
+    console.error("Database error details:", error.message);
+
     res.status(500).json({
       message: "Could not update your profile.",
     });
+  } finally {
+    if (connection) {
+      connection.release();
+    }
   }
 });
 
@@ -236,6 +373,8 @@ router.delete("/my-profile", authenticateToken, async (req, res) => {
     }
 
     const dogId = dogs[0].dog_id;
+    console.log("Updating dog ID:", dogId);
+    console.log("Activities received by backend:", activities);
 
     // Find matches involving this dog
     const [matches] = await connection.execute(
