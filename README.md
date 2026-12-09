@@ -55,7 +55,7 @@ a-dogs-tale/
 ### 1. Clone the Repository
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/mungeraiden/a-dogs-tale.git
 cd a-dogs-tale
 ```
 
