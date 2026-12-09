@@ -5,8 +5,6 @@ const authenticateToken = require("../middleware/auth");
 const router = express.Router();
 
 // Create a new dog profile
-
-// Create a new dog profile
 router.post("/", authenticateToken, async (req, res) => {
   let connection;
 

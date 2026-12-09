@@ -29,10 +29,14 @@ header p {
 
 main {
   display: flex;
+  justify-content: center;
+  align-items: flex-start;
   gap: 30px;
   padding: 30px;
-  align-items: flex-start;
   flex-wrap: wrap;
+}
+main:has(.form-card) {
+  justify-content: center;
 }
 
 /* Cards */
@@ -52,7 +56,9 @@ main {
 /* Profile Form Card */
 
 .form-card {
-  width: 250px;
+  width: 100%;
+  max-width: 550px;
+  box-sizing: border-box;
 }
 
 /* Profile Output */
@@ -60,6 +66,7 @@ main {
 #profileOutput {
   flex: 1;
   min-width: 300px;
+  max-width: 500px;
 }
 
 /* Form Elements */
